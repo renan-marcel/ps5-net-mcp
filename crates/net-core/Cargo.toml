@@ -1,0 +1,12 @@
+[package]
+name = "ps5-net-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = ["std"]
+std = ["ps5-mcp-core/std"]
+
+[dependencies]
+ps5-mcp-core = { git = "https://github.com/renan-marcel/ps5-mcp-core.git", tag = "v0.2.0", default-features = false }

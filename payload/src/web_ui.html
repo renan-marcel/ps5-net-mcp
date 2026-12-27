@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ps5-net-mcp · PS5 Network Monitor</title>
+<style>
+  :root{--bg:#0b1020;--card:#131b31;--bd:#243054;--fg:#e6ecff;--mut:#94a3c8;--ac:#38bdf8;--ok:#22c55e;}
+  *{box-sizing:border-box}
+  body{margin:0;padding:18px;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif}
+  h1{margin:0 0 8px;font-size:20px;color:var(--ac)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+  input,button{padding:8px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg)}
+  button{background:var(--ac);color:#061224;font-weight:700;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--bd)}
+  .mono{font-family:ui-monospace,Consolas,monospace}
+  .ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>ps5-net-mcp · Live PS5 Network Monitor (:9106)</h1>
+<div class="row">
+  <input id="pin" placeholder="6-digit PIN" maxlength="6" style="width:130px">
+  <button onclick="refreshAll()">Connect & Refresh</button>
+  <span id="meta" class="mono" style="color:var(--mut)"></span>
+</div>
+<div class="grid">
+  <div class="card"><h2>NetCtl & Proxy</h2><pre id="netctl" class="mono" style="margin:0;white-space:pre-wrap">—</pre></div>
+  <div class="card"><h2>Interfaces & Live Throughput</h2><div id="ifaces">—</div></div>
+  <div class="card"><h2>Routing Table</h2><div id="routes">—</div></div>
+  <div class="card"><h2>ARP Neighbors</h2><div id="arps">—</div></div>
+</div>
+<script>
+const pinEl = document.getElementById('pin');
+pinEl.value = localStorage.getItem('ps5_net_pin') || '';
+async function mcp(tool, args={}) {
+  const pin = pinEl.value.trim();
+  localStorage.setItem('ps5_net_pin', pin);
+  const r = await fetch('/mcp', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json','Authorization':'Bearer '+pin},
+    body: JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:tool,arguments:args}})
+  });
+  const j = await r.json();
+  return JSON.parse(j.result.content[0].text);
+}
+function fmtB(n){if(n>1e9)return (n/1e9).toFixed(2)+' GB';if(n>1e6)return (n/1e6).toFixed(2)+' MB';if(n>1e3)return (n/1e3).toFixed(1)+' KB';return n+' B';}
+async function refreshAll(){
+  try {
+    const [info, ifs, rts, arps] = await Promise.all([
+      mcp('ps5_net_info'), mcp('ps5_net_interfaces'), mcp('ps5_net_routes'), mcp('ps5_net_arp')
+    ]);
+    document.getElementById('meta').textContent = `FW ${info.firmware} · ${info.device.toUpperCase()} · ${info.ip}`;
+    document.getElementById('netctl').textContent = JSON.stringify(info, null, 2);
+    document.getElementById('ifaces').innerHTML = '<table><tr><th>If</th><th>IP</th><th>RX/TX</th><th>Rate</th></tr>' +
+      ifs.interfaces.map(i=>`<tr><td class="mono">${i.name}</td><td class="mono">${i.ipv4}</td><td class="mono">${fmtB(i.ibytes)} / ${fmtB(i.obytes)}</td><td class="mono ok">${fmtB(i.rx_bps)}/s / ${fmtB(i.tx_bps)}/s</td></tr>`).join('') + '</table>';
+    document.getElementById('routes').innerHTML = '<table><tr><th>Dst</th><th>Gateway</th><th>Mask</th></tr>' +
+      rts.routes.map(r=>`<tr><td class="mono">${r.dst}</td><td class="mono">${r.gateway}</td><td class="mono">${r.netmask}</td></tr>`).join('') + '</table>';
+    document.getElementById('arps').innerHTML = '<table><tr><th>IP</th><th>MAC</th></tr>' +
+      arps.neighbors.map(a=>`<tr><td class="mono">${a.ip}</td><td class="mono">${a.mac}</td></tr>`).join('') + '</table>';
+  } catch (e) {
+    document.getElementById('meta').textContent = 'Error: ' + e;
+  }
+}
+</script>
+</body>
+</html>

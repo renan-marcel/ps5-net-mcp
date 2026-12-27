@@ -1,0 +1,11 @@
+[package]
+name = "ps5-net-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ps5-mcp-core = { git = "https://github.com/renan-marcel/ps5-mcp-core.git", tag = "v0.2.0", features = ["std"] }
+ps5-net-core = { path = "../net-core", features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

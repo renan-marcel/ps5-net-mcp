@@ -1,0 +1,11 @@
+/target
+/payload/target
+/payload/core
+/out
+/.cache
+*.elf
+*.o
+*.pcap
+*.pcapng
+__pycache__/
+.pytest_cache/
